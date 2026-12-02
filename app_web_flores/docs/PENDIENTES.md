@@ -28,7 +28,7 @@
 | # | Fase | Estado | Entregable |
 |---|---|---|---|
 | B1 | Fase A — Esqueleto + datos + migración | ✅ | 37 territorios / 124 manzanas / 620 caras importados y verificados. Estados en blanco (datos de prueba). Traslado de estados antiguos escrito pero desactivado. |
-| B2 | Fase B — Mapa base (calles/satélite/3D) + 37 territorios | ⬜ | Vista inicial ligera |
+| B2 | Fase B — Mapa base (calles/satélite/3D) + 37 territorios + editor + puntos 3D | 🔄 | **B.1–B.3 ✅** · editor **B.4 ✅** · **B.5** puntos de referencia 3D en el editor (tercera capa: dibujar footprint, nombre/tipo/altura/color, extrusión 3D, import/export). Falta probar en navegador |
 | B3 | Fase C — Selección (solo este / todos / múltiple) + carga on-demand | ⬜ | |
 | B4 | Fase D — Caras y menú (completar manzana, lista↔mapa, estados) | ⬜ | |
 | B5 | Fase E — Negocios (caras de negocio, maletines, vista aislada) | ⬜ | |
@@ -37,6 +37,23 @@
 | B8 | Fase H — Empaquetado APK de app web flores (independiente) | ⬜ | RF-29 / RNF-23 |
 
 ---
+
+## Hitos de edición de datos (los hace el usuario)
+
+| # | Hito | Cuándo | Estado |
+|---|---|---|---|
+| H1 | El usuario mejora/corrige territorios y manzanas con el nuevo editor, y reimporta (con respaldo) | **Entre Fase C y Fase D**, cuando ya se ven las manzanas en la app. No en paralelo al trabajo del agente. | ⬜ |
+
+Motivo del momento: en la Fase C se ven las manzanas por primera vez (ahí se
+descubre qué corregir), y las fases D/E deben construirse sobre datos ya estables
+para no reactivar la verificación de huella geohash (ADR-002) sobre caras con
+estado.
+
+## Mejoras futuras (registradas, no planificadas aún)
+
+| # | Mejora | Notas |
+|---|---|---|
+| MF1 | **Integrar el editor dentro de la app** para modificar territorios/manzanas/puntos desde la propia página cuando algo cambie, sin exportar/importar archivos. | Revisa la decisión actual (editor standalone + JSON, RF-47/RF-48). Implicaría que el editor escriba a la BD vía servidor, restringido a rol **admin** (ADR-004), con respaldo antes de guardar y verificación de huella de caras (ADR-002). Evaluar después de que la app esté estable. Idea del usuario en Fase B. |
 
 ## C. Tareas operativas pendientes
 

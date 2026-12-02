@@ -14,9 +14,13 @@ Documentación de la aplicación web de gestión de territorios (separada de apk
 ### Decisiones de diseño
 - [Regla "un modo a la vez"](decisiones/regla-un-modo-a-la-vez.md) — **Aceptada**
 - [Menú de manzana e identificación de caras](decisiones/menu-de-manzana.md) — **Aceptada**
+- [Puntos de referencia en 3D](decisiones/puntos-de-referencia-3d.md) — **Aceptada**
 - [Reglas de negocio (RN)](decisiones/reglas-de-negocio.md) — dominio
 - [Convenciones de interfaz (UI)](decisiones/convenciones-ui.md) — SVG, no emojis
 - [Temas abiertos](decisiones/temas-abiertos.md) — pendientes de discusión
+
+### Fases
+- [Plan Fase B](fases/FASE-B-plan.md) — mapa base + editor + puntos de referencia 3D
 
 ### Requisitos
 - [Requisitos funcionales (RF)](requisitos/requisitos-funcionales.md) — documento vivo

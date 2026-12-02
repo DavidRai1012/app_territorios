@@ -13,5 +13,8 @@ backups/*
 # Build del frontend
 cliente/dist/
 
+# Bundle de datos generado para el editor (artefacto, se regenera con el script)
+editor/datos-reales.json
+
 # Variables de entorno (claves, contraseñas admin, etc.)
 .env

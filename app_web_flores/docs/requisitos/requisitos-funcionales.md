@@ -77,6 +77,21 @@
 | RF-39 | Cada cambio queda asociado al nombre del editor que lo hizo (autoría blanda). | Aprobado |
 | RF-40 | El servidor limita los intentos de PIN fallidos para mitigar la fuerza bruta. | Aprobado |
 
+## Puntos de referencia en 3D
+
+| ID | Requisito | Estado |
+|---|---|---|
+| RF-45 | El usuario puede dibujar lugares especiales / puntos de referencia (iglesia, parque, colegio, etc.) con nombre, tipo, altura y color. | Aprobado |
+| RF-46 | Los puntos de referencia se muestran en 3D sobre el mapa (extrusión por altura), reutilizando el enfoque de los Salones del Reino de apksuba. Su visibilidad es configurable. Son solo orientativos (sin estado de progreso). | Aprobado |
+
+## Editor
+
+| ID | Requisito | Estado |
+|---|---|---|
+| RF-47 | El editor es una herramienta standalone (HTML + MapLibre), separada de la app principal. | Aprobado |
+| RF-48 | El editor trabaja con archivos JSON (exporta/importa); la carga a la base de datos se hace con el script de importación, no en caliente. | Aprobado |
+| RF-49 | El editor permite editar manzanas (crear, mover vértices, borrar) y marcar caras de negocio, además del contorno de territorios. | Aprobado |
+
 ## Empaquetado Android (fase final)
 
 | ID | Requisito | Estado |

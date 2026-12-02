@@ -1,0 +1,28 @@
+:root {
+  --primary: #543a7e;
+  --primary-hover: #6d28d9;
+  --fondo: #f6f3fa;
+  --tinta: #251f2e;
+  --tinta-suave: #6a6176;
+  --linea: rgba(51, 33, 74, 0.15);
+  --tarjeta: #ffffff;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--tinta);
+  background: var(--fondo);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+}
