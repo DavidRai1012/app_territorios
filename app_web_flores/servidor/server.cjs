@@ -95,6 +95,34 @@ app.get('/api/territorios', (req, res) => {
   }
 });
 
+// Todas las manzanas de todos los territorios (para "Mostrar todos", RF-04).
+// Una sola petición en vez de 37. Incluye caras y estado de cada manzana.
+app.get('/api/manzanas', (req, res) => {
+  try {
+    const todas = db.prepare(
+      'SELECT id, territorio_id, numero, puntos_json FROM manzanas'
+    ).all().map(m => ({
+      id: m.id,
+      territorio_id: m.territorio_id,
+      numero: m.numero,
+      puntos: JSON.parse(m.puntos_json),
+      estado: estadoManzana(m.id),
+      caras: qCarasDeManzana.all(m.id).map(c => ({
+        id: c.id,
+        indice: c.indice,
+        numero: c.indice + 1,
+        estado_normal: c.estado_normal,
+        es_negocio: c.es_negocio === 1,
+        estado_negocio: c.estado_negocio
+      }))
+    }));
+    res.json({ manzanas: todas });
+  } catch (err) {
+    console.error('Error en /api/manzanas:', err);
+    res.status(500).json({ error: 'Error al leer todas las manzanas' });
+  }
+});
+
 // Manzanas de un territorio (carga on-demand; se usa de lleno en Fase C).
 app.get('/api/territorios/:id/manzanas', (req, res) => {
   try {

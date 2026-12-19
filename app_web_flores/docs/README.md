@@ -8,8 +8,9 @@ Documentación de la aplicación web de gestión de territorios (separada de apk
 - [ADR-001: Stack tecnológico](adr/ADR-001-stack-tecnologico.md) — **Aceptado** (SQLite confirmado)
 - [ADR-002: Modelo de datos y caras de negocio](adr/ADR-002-modelo-de-datos.md) — **Aceptado** (Modelo 1)
 - [ADR-003: Sincronización y conflictos](adr/ADR-003-sincronizacion-y-conflictos.md) — **Aceptado** (optimista + LWW)
-- [ADR-004: Protección de acceso](adr/ADR-004-proteccion-de-acceso.md) — **Aceptado** (lectura / PIN / admin)
+- [ADR-004: Protección de acceso (personas/admins)](adr/ADR-004-proteccion-de-acceso.md) — ⏸️ **Diferido** (reemplazado en v1 por ADR-006)
 - [ADR-005: Despliegue Oracle Cloud](adr/ADR-005-despliegue-oracle-cloud.md) — **Plan documentado**; decisión Always Free vs PAYG pendiente (se decide al final)
+- [ADR-006: Alcance del primer entregable y acceso sin datos personales](adr/ADR-006-alcance-primer-entregable-acceso.md) — **Aceptado** (contraseña general + PIN, sin nombres; giroscopio/ubicación mejor esfuerzo; demo en GitHub)
 
 ### Decisiones de diseño
 - [Regla "un modo a la vez"](decisiones/regla-un-modo-a-la-vez.md) — **Aceptada**

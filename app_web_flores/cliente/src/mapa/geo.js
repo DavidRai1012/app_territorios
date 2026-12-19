@@ -70,6 +70,56 @@ export function etiquetasTerritoriosAGeoJSON(territorios) {
   return { type: 'FeatureCollection', features };
 }
 
+// FeatureCollection de manzanas (polígonos), coloreadas por su estado.
+// Cada manzana de /api/territorios/:id/manzanas: { id, numero, puntos:[[lat,lng]], estado, caras }.
+export function manzanasAGeoJSON(manzanas) {
+  const features = (manzanas || [])
+    .filter(m => Array.isArray(m.puntos) && m.puntos.length >= 3)
+    .map(m => ({
+      type: 'Feature',
+      id: m.id,
+      properties: {
+        id: m.id,
+        numero: String(m.numero),
+        estado: m.estado || 'sin_hacer',
+        color: COLOR_ESTADO[m.estado] || COLOR_ESTADO.sin_hacer
+      },
+      geometry: { type: 'Polygon', coordinates: [anilloAGeoJSON(m.puntos)] }
+    }));
+  return { type: 'FeatureCollection', features };
+}
+
+// Etiquetas (número) de cada manzana en su punto interior.
+export function etiquetasManzanasAGeoJSON(manzanas) {
+  const features = (manzanas || [])
+    .filter(m => Array.isArray(m.puntos) && m.puntos.length >= 3)
+    .map(m => ({
+      type: 'Feature',
+      id: 'mlbl-' + m.id,
+      properties: { numero: String(m.numero) },
+      geometry: { type: 'Point', coordinates: centroBBox(anilloAGeoJSON(m.puntos)) }
+    }));
+  return { type: 'FeatureCollection', features };
+}
+
+// Bounding box de un conjunto de manzanas (para encuadrar un territorio).
+export function boundsManzanas(manzanas) {
+  let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;
+  let hay = false;
+  for (const m of (manzanas || [])) {
+    for (const p of (m.puntos || [])) {
+      hay = true;
+      const lng = p[1], lat = p[0];
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+    }
+  }
+  if (!hay) return null;
+  return [[minLng, minLat], [maxLng, maxLat]];
+}
+
 // Bounding box global [[minLng,minLat],[maxLng,maxLat]] de todos los territorios.
 export function boundsTerritorios(territorios) {
   let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;

@@ -67,15 +67,25 @@
 
 ## Acceso y roles
 
+> **Modelo del primer entregable (ADR-006): sin datos personales en la app.**
+> La asociación PIN↔nombre vive en un Excel externo, no en el sistema.
+> Los RF-35/37/39 originales (personas con nombre, admins) quedan **diferidos**
+> (ADR-004) y se reflejan como funciones diferidas.
+
 | ID | Requisito | Estado |
 |---|---|---|
 | RF-34 | Modo solo lectura por defecto: cualquiera puede ver el mapa y el progreso sin credenciales, pero no editar. | Aprobado |
-| RF-35 | Modo editor: cada persona tiene nombre + PIN de 4 dígitos (configurado por un admin); introduce su PIN una vez para abrir una sesión de editor. | Aprobado |
-| RF-36 | El PIN se pide una vez por sesión (pintado por sesión); el editor marca varias caras sin reintroducirlo. La sesión caduca por inactividad o cierre. | Aprobado |
-| RF-37 | Modo admin: varios admins, cada uno con nombre + contraseña fuerte. Pueden gestionar personas, PIN, otros admins y ejecutar acciones protegidas (p.ej. limpiar progreso). | Aprobado |
-| RF-38 | Todos los eventos de escritura se validan en el servidor con token de sesión del nivel adecuado; sin token válido se rechazan. | Aprobado |
-| RF-39 | Cada cambio queda asociado al nombre del editor que lo hizo (autoría blanda). | Aprobado |
+| RF-35 | ~~Editor con nombre + PIN gestionado por admin~~ → **Diferido** (sin nombres en la app). Reemplazado por RF-50/51/52. | Diferido (ADR-004) |
+| RF-36 | El PIN se pide una vez por sesión (pintado por sesión); se marca sin reintroducirlo. La sesión caduca por inactividad o cierre. | Aprobado |
+| RF-37 | ~~Modo admin con gestión de personas dentro de la app~~ → **Diferido**. En v1 la config de acceso se hace en el servidor (RF-52). | Diferido (ADR-004) |
+| RF-38 | Todos los eventos de escritura se validan en el servidor; sin credencial válida se rechazan. | Aprobado |
+| RF-39 | ~~Autoría por nombre~~ → en v1 la autoría es por **PIN + fecha**, sin nombre (RF-53). | Diferido (ADR-004) |
 | RF-40 | El servidor limita los intentos de PIN fallidos para mitigar la fuerza bruta. | Aprobado |
+| RF-50 | Antes de editar, se exige una **contraseña general compartida** (puerta de edición), igual para todo el grupo. | Aprobado (ADR-006) |
+| RF-51 | Tras la contraseña general, cada persona introduce su **PIN numérico**. La app valida el PIN contra una lista permitida y **no guarda ningún nombre**. | Aprobado (ADR-006) |
+| RF-52 | La contraseña general y la lista de PINs válidos se configuran en el **servidor** (variables/archivo), sin pantalla de admin en la app. | Aprobado (ADR-006) |
+| RF-53 | Cada cambio de progreso registra el **PIN** que lo hizo y la **fecha/hora** (autoría temporal, sin nombre). La identidad real se cruza con un Excel externo. | Aprobado (ADR-006) |
+| RF-54 | La app registra la **fecha** en que se termina o se avanza parte de un territorio/manzana/cara. | Aprobado (ADR-006) |
 
 ## Puntos de referencia en 3D
 
@@ -88,9 +98,9 @@
 
 | ID | Requisito | Estado |
 |---|---|---|
-| RF-47 | El editor es una herramienta standalone (HTML + MapLibre), separada de la app principal. | Aprobado |
-| RF-48 | El editor trabaja con archivos JSON (exporta/importa); la carga a la base de datos se hace con el script de importación, no en caliente. | Aprobado |
-| RF-49 | El editor permite editar manzanas (crear, mover vértices, borrar) y marcar caras de negocio, además del contorno de territorios. | Aprobado |
+| RF-47 | El editor es una herramienta standalone (HTML + MapLibre), separada de la app principal. | Aprobado · ⚠️ editor INCOMPLETO (aparcado, no en versión inicial) |
+| RF-48 | El editor trabaja con archivos JSON (exporta/importa); la carga a la base de datos se hace con el script de importación, no en caliente. | Aprobado · la actualización oficial de territorios es vía scripts |
+| RF-49 | El editor permite editar manzanas (crear, mover vértices, borrar) y marcar caras de negocio, además del contorno de territorios. | Experimental · ⚠️ INCOMPLETO (ver `docs/fases/ESTADO-EDITOR.md`) |
 
 ## Empaquetado Android (fase final)
 
@@ -103,6 +113,7 @@
 | ID | Requisito | Estado |
 |---|---|---|
 | RF-D1 | Autenticación completa con cuentas de usuario y contraseñas. | Diferido |
-| RF-D2 | Integración de giroscopio en móvil. | Diferido |
-| RF-D3 | Posicionamiento geográfico en tiempo real de los usuarios. | Diferido |
+| RF-D2 | Integración de giroscopio en móvil. | **Mejor esfuerzo** (ADR-006): ideal para el primer entregable, puede no alcanzar. |
+| RF-D3 | Posicionamiento geográfico / ubicación del usuario. | **Mejor esfuerzo** (ADR-006). ⚠️ tiene un bug difícil pendiente. |
 | RF-D4 | Registro de trabajo, histórico y generación de reportes. | Diferido |
+| RF-D5 | Registro de personas (nombre + PIN gestionado en la app) y autoría con identidad real. | Diferido (ADR-004; después del primer entregable, por ser dato sensible). |

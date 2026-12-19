@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { getCallesStyle, getSatelliteHybridStyle, pickFonts } from '../mapa/mapStyleHelper';
-import { territoriosAGeoJSON, etiquetasTerritoriosAGeoJSON, boundsTerritorios } from '../mapa/geo';
+import { territoriosAGeoJSON, etiquetasTerritoriosAGeoJSON, boundsTerritorios, manzanasAGeoJSON, etiquetasManzanasAGeoJSON } from '../mapa/geo';
 import { MAPA_CENTRO, MAPA_ZOOM_INICIAL, MAPA_ZOOM_MIN, MAPA_ZOOM_MAX, PITCH_3D } from '../config/mapa';
 
 // Estilo de respaldo (fondo liso) si no hay internet para el mapa base.
@@ -28,7 +28,7 @@ async function resolverEstilo(tipo) {
 //   baseMapType: 'calles' | 'sat'
 //   tilt3D: boolean (inclinación 3D)
 //   onSelectTerritorio: (id) => void
-export default function Mapa({ territorios, baseMapType, tilt3D, onSelectTerritorio }) {
+export default function Mapa({ territorios, manzanas, baseMapType, tilt3D, onSelectTerritorio, seleccion, encuadre }) {
   const contenedorRef = useRef(null);
   const mapRef = useRef(null);
   const cargadoRef = useRef(false);
@@ -125,7 +125,33 @@ export default function Mapa({ territorios, baseMapType, tilt3D, onSelectTerrito
     }
   }, [territorios, mapaListo]);
 
-  // 4. Inclinación 3D.
+  // 4. Actualizar manzanas cuando cambian (carga on-demand).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !cargadoRef.current) return;
+    const src = map.getSource('manzanas-src');
+    const lbl = map.getSource('manzanas-lbl-src');
+    if (src) src.setData(manzanasAGeoJSON(manzanas || []));
+    if (lbl) lbl.setData(etiquetasManzanasAGeoJSON(manzanas || []));
+  }, [manzanas, mapaListo]);
+
+  // 4b. Resaltar los territorios seleccionados (borde de acento).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !cargadoRef.current || !map.getLayer('territorios-sel')) return;
+    const ids = seleccion ? Array.from(seleccion) : [];
+    map.setFilter('territorios-sel', ['in', ['get', 'id'], ['literal', ids]]);
+  }, [seleccion, mapaListo]);
+
+  // 5. Encuadre dirigido (desde "Mostrar solo este" / "Mostrar todos").
+  // encuadre = { bounds: [[minLng,minLat],[maxLng,maxLat]], n } ; n fuerza el efecto.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !cargadoRef.current || !encuadre || !encuadre.bounds) return;
+    map.fitBounds(encuadre.bounds, { padding: 50, maxZoom: 17, duration: 800 });
+  }, [encuadre, mapaListo]);
+
+  // 6. Inclinación 3D.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -188,6 +214,21 @@ export default function Mapa({ territorios, baseMapType, tilt3D, onSelectTerrito
       }, primerSimbolo);
     }
 
+    // Borde de resaltado para territorios seleccionados (se filtra por selección).
+    if (!map.getLayer('territorios-sel')) {
+      map.addLayer({
+        id: 'territorios-sel',
+        type: 'line',
+        source: 'territorios-src',
+        filter: ['in', ['get', 'id'], ['literal', []]],
+        paint: {
+          'line-color': '#dda15e',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 12, 4, 20, 7],
+          'line-opacity': 1
+        }
+      }, primerSimbolo);
+    }
+
     // Número del territorio centrado.
     if (!map.getLayer('territorios-num')) {
       map.addLayer({
@@ -205,6 +246,66 @@ export default function Mapa({ territorios, baseMapType, tilt3D, onSelectTerrito
           'text-color': esSat ? '#ffffff' : '#251f2e',
           'text-halo-color': esSat ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.95)',
           'text-halo-width': 2.2
+        }
+      });
+    }
+
+    // --- Manzanas (se cargan bajo demanda; de inicio vacías) ---
+    const manzData = manzanasAGeoJSON(manzanas || []);
+    const manzLbl = etiquetasManzanasAGeoJSON(manzanas || []);
+    if (!map.getSource('manzanas-src')) {
+      map.addSource('manzanas-src', { type: 'geojson', data: manzData });
+    } else {
+      map.getSource('manzanas-src').setData(manzData);
+    }
+    if (!map.getSource('manzanas-lbl-src')) {
+      map.addSource('manzanas-lbl-src', { type: 'geojson', data: manzLbl });
+    } else {
+      map.getSource('manzanas-lbl-src').setData(manzLbl);
+    }
+
+    // Relleno de manzana coloreado por estado (más visible que el territorio).
+    if (!map.getLayer('manzanas-fill')) {
+      map.addLayer({
+        id: 'manzanas-fill',
+        type: 'fill',
+        source: 'manzanas-src',
+        paint: {
+          'fill-color': ['get', 'color'],
+          'fill-opacity': 0.5
+        }
+      }, primerSimbolo);
+    }
+    // Borde de manzana.
+    if (!map.getLayer('manzanas-line')) {
+      map.addLayer({
+        id: 'manzanas-line',
+        type: 'line',
+        source: 'manzanas-src',
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 1.2, 20, 2.5],
+          'line-opacity': 1
+        }
+      }, primerSimbolo);
+    }
+    // Número de manzana (visible solo a zoom cercano, para no saturar).
+    if (!map.getLayer('manzanas-num')) {
+      map.addLayer({
+        id: 'manzanas-num',
+        type: 'symbol',
+        source: 'manzanas-lbl-src',
+        minzoom: 15,
+        layout: {
+          'text-field': ['get', 'numero'],
+          'text-font': fonts.reg,
+          'text-size': ['interpolate', ['linear'], ['zoom'], 15, 11, 19, 16],
+          'text-allow-overlap': false
+        },
+        paint: {
+          'text-color': esSat ? '#ffffff' : '#1f2937',
+          'text-halo-color': esSat ? 'rgba(0,0,0,0.8)' : 'rgba(255,255,255,0.9)',
+          'text-halo-width': 1.6
         }
       });
     }

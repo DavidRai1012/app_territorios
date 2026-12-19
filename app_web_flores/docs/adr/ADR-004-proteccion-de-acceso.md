@@ -1,7 +1,11 @@
 # ADR-004: Protección de acceso (modo lectura, editores con PIN, admins)
 
-- **Estado:** Aceptado
-- **Fecha:** 2026-11-20
+- **Estado:** ⏸️ **DIFERIDO para después del primer entregable.** Reemplazado en la
+  v1 por [ADR-006](ADR-006-alcance-primer-entregable-acceso.md), que decide NO
+  guardar datos personales (sin tabla `personas` con nombre) en el primer
+  entregable. Este ADR describe el sistema de personas/admins que se implementará
+  **después**, cuando se maneje identidad con las garantías adecuadas.
+- **Fecha:** 2026-11-20 (diferido el 2026-11-21)
 - **Ámbito:** `app_web_flores/`
 - **Depende de:** [ADR-001](ADR-001-stack-tecnologico.md) (SQLite, Socket.IO),
   [ADR-003](ADR-003-sincronizacion-y-conflictos.md) (eventos de escritura)

@@ -28,8 +28,8 @@
 | # | Fase | Estado | Entregable |
 |---|---|---|---|
 | B1 | Fase A — Esqueleto + datos + migración | ✅ | 37 territorios / 124 manzanas / 620 caras importados y verificados. Estados en blanco (datos de prueba). Traslado de estados antiguos escrito pero desactivado. |
-| B2 | Fase B — Mapa base (calles/satélite/3D) + 37 territorios + editor + puntos 3D | 🔄 | **B.1–B.3 ✅** · editor **B.4 ✅** · **B.5** puntos de referencia 3D en el editor (tercera capa: dibujar footprint, nombre/tipo/altura/color, extrusión 3D, import/export). Falta probar en navegador |
-| B3 | Fase C — Selección (solo este / todos / múltiple) + carga on-demand | ⬜ | |
+| B2 | Fase B — Mapa base (calles/satélite/3D) + 37 territorios | ✅ | Mapa y API listos. **Editor marcado INCOMPLETO/aparcado** (ver `docs/fases/ESTADO-EDITOR.md`); no entra en la versión inicial. Actualización de territorios vía scripts de importación. |
+| B3 | Fase C — Selección (solo este / todos / múltiple) + carga on-demand | ✅ | **C.1** carga al seleccionar · **C.2** mostrar solo este/todos/vista general · **C.3** selección múltiple con botón "Añadir" (toggle), territorios seleccionados resaltados, carga combinada de manzanas. Falta probar C.3 en navegador. **→ Sigue hito H1 (ajustar territorios/manzanas con editor).** |
 | B4 | Fase D — Caras y menú (completar manzana, lista↔mapa, estados) | ⬜ | |
 | B5 | Fase E — Negocios (caras de negocio, maletines, vista aislada) | ⬜ | |
 | B6 | Fase F — Socket.IO (tiempo real, persistencia, reconexión, clave) | ⬜ | |
@@ -54,6 +54,21 @@ estado.
 | # | Mejora | Notas |
 |---|---|---|
 | MF1 | **Integrar el editor dentro de la app** para modificar territorios/manzanas/puntos desde la propia página cuando algo cambie, sin exportar/importar archivos. | Revisa la decisión actual (editor standalone + JSON, RF-47/RF-48). Implicaría que el editor escriba a la BD vía servidor, restringido a rol **admin** (ADR-004), con respaldo antes de guardar y verificación de huella de caras (ADR-002). Evaluar después de que la app esté estable. Idea del usuario en Fase B. |
+
+## Cambio de alcance del primer entregable (ADR-006, 2026-11-21)
+
+- **Sin datos personales en la app**: no se guardan nombres. Acceso = contraseña
+  general (compartida) + PIN numérico; config en el servidor. Autoría temporal por
+  PIN + fecha. La asociación PIN↔nombre vive en un Excel externo.
+- **Registro por fecha** del avance de territorios (RF-54).
+- **Giroscopio y ubicación**: pasan a "mejor esfuerzo" (RF-D2/RF-D3). Ubicación
+  tiene un bug difícil pendiente.
+- **Registro de personas**: diferido (RF-D5 / ADR-004), después del entregable.
+
+| # | Tarea nueva | Estado | Notas |
+|---|---|---|---|
+| D1 | Demo vía TÚNEL desde la máquina local (al final de la sesión) | ⬜ | Decidido: túnel (expone localhost con Node/Socket.IO/SQLite reales). Se arma al final, no ahora. |
+| D2 | Implementar acceso v1: contraseña general + PIN (config en servidor), autoría por PIN+fecha | ⬜ | ADR-006. Fase F (tiempo real/acceso) o antes si se necesita para la demo. |
 
 ## C. Tareas operativas pendientes
 
