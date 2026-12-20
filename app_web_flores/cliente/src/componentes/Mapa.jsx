@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { getCallesStyle, getSatelliteHybridStyle, pickFonts } from '../mapa/mapStyleHelper';
-import { territoriosAGeoJSON, etiquetasTerritoriosAGeoJSON, boundsTerritorios, manzanasAGeoJSON, etiquetasManzanasAGeoJSON } from '../mapa/geo';
+import { territoriosAGeoJSON, etiquetasTerritoriosAGeoJSON, boundsTerritorios, manzanasAGeoJSON, etiquetasManzanasAGeoJSON, boundsManzanas, carasDeManzanaAGeoJSON, numerosDeCaraAGeoJSON } from '../mapa/geo';
 import { MAPA_CENTRO, MAPA_ZOOM_INICIAL, MAPA_ZOOM_MIN, MAPA_ZOOM_MAX, PITCH_3D } from '../config/mapa';
 
 // Estilo de respaldo (fondo liso) si no hay internet para el mapa base.
@@ -28,7 +28,7 @@ async function resolverEstilo(tipo) {
 //   baseMapType: 'calles' | 'sat'
 //   tilt3D: boolean (inclinación 3D)
 //   onSelectTerritorio: (id) => void
-export default function Mapa({ territorios, manzanas, baseMapType, tilt3D, onSelectTerritorio, seleccion, encuadre }) {
+export default function Mapa({ territorios, manzanas, baseMapType, tilt3D, onSelectTerritorio, onSelectManzana, manzanaSelId, manzanaSel, caraSelId, onSelectCara, seleccion, encuadre, menuAbierto }) {
   const contenedorRef = useRef(null);
   const mapRef = useRef(null);
   const cargadoRef = useRef(false);
@@ -37,9 +37,13 @@ export default function Mapa({ territorios, manzanas, baseMapType, tilt3D, onSel
   const [mapaListo, setMapaListo] = useState(false);
   const yaEncuadradoRef = useRef(false);
 
-  // Mantener callback fresco sin re-inicializar el mapa.
+  // Mantener callbacks frescos sin re-inicializar el mapa.
   const onSelectRef = useRef(onSelectTerritorio);
   onSelectRef.current = onSelectTerritorio;
+  const onSelectManzRef = useRef(onSelectManzana);
+  onSelectManzRef.current = onSelectManzana;
+  const onSelectCaraRef = useRef(onSelectCara);
+  onSelectCaraRef.current = onSelectCara;
 
   // 1. Inicializar el mapa una sola vez.
   useEffect(() => {
@@ -77,6 +81,30 @@ export default function Mapa({ territorios, manzanas, baseMapType, tilt3D, onSel
         });
         map.on('mouseenter', 'territorios-fill', () => { map.getCanvas().style.cursor = 'pointer'; });
         map.on('mouseleave', 'territorios-fill', () => { map.getCanvas().style.cursor = ''; });
+
+        // Click en una manzana -> abrir su menú. (La capa de manzanas está encima
+        // de la de territorios, así que su click tiene prioridad.)
+        map.on('click', 'manzanas-fill', (e) => {
+          const f = e.features && e.features[0];
+          if (f && onSelectManzRef.current) {
+            onSelectManzRef.current(f.properties.id);
+            e.originalEvent.stopPropagation(); // evitar que también dispare el territorio
+          }
+        });
+        map.on('mouseenter', 'manzanas-fill', () => { map.getCanvas().style.cursor = 'pointer'; });
+        map.on('mouseleave', 'manzanas-fill', () => { map.getCanvas().style.cursor = ''; });
+
+        // Click en una arista (cara) -> seleccionar esa cara. Prioridad sobre la
+        // manzana (la línea de caras está encima). Toca en móvil con margen.
+        map.on('click', 'caras-line', (e) => {
+          const f = e.features && e.features[0];
+          if (f && onSelectCaraRef.current) {
+            onSelectCaraRef.current(f.properties.id);
+            e.originalEvent.stopPropagation();
+          }
+        });
+        map.on('mouseenter', 'caras-line', () => { map.getCanvas().style.cursor = 'pointer'; });
+        map.on('mouseleave', 'caras-line', () => { map.getCanvas().style.cursor = ''; });
 
         setMapaListo(true);
       });
@@ -135,6 +163,34 @@ export default function Mapa({ territorios, manzanas, baseMapType, tilt3D, onSel
     if (lbl) lbl.setData(etiquetasManzanasAGeoJSON(manzanas || []));
   }, [manzanas, mapaListo]);
 
+  // 4d. Ocultar el número grande de los territorios SELECCIONADOS (al hacer clic
+  // en un territorio su número estorba; se ve en la barra y en el menú). Opción d.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !cargadoRef.current || !map.getLayer('territorios-num')) return;
+    const sel = seleccion ? Array.from(seleccion) : [];
+    // Mostrar el número solo de los territorios NO seleccionados.
+    map.setFilter('territorios-num', ['!', ['in', ['get', 'id'], ['literal', sel]]]);
+  }, [seleccion, mapaListo]);
+
+  // 4c. Resaltar la manzana seleccionada.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !cargadoRef.current || !map.getLayer('manzanas-sel')) return;
+    map.setFilter('manzanas-sel', ['==', ['get', 'id'], manzanaSelId || '__ninguna__']);
+  }, [manzanaSelId, manzanas, mapaListo]);
+
+  // 4e. Actualizar las caras (aristas + números) de la manzana abierta y la
+  // cara resaltada. Si no hay manzana abierta, quedan vacías.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !cargadoRef.current) return;
+    const src = map.getSource('caras-src');
+    const num = map.getSource('caras-num-src');
+    if (src) src.setData(carasDeManzanaAGeoJSON(manzanaSel, caraSelId));
+    if (num) num.setData(numerosDeCaraAGeoJSON(manzanaSel, caraSelId));
+  }, [manzanaSel, caraSelId, mapaListo]);
+
   // 4b. Resaltar los territorios seleccionados (borde de acento).
   useEffect(() => {
     const map = mapRef.current;
@@ -143,13 +199,72 @@ export default function Mapa({ territorios, manzanas, baseMapType, tilt3D, onSel
     map.setFilter('territorios-sel', ['in', ['get', 'id'], ['literal', ids]]);
   }, [seleccion, mapaListo]);
 
+  // Padding de encuadre que compensa el menú abierto (RF-43): el panel va abajo
+  // en móvil y a la derecha en escritorio; se deja espacio para que la geometría
+  // no quede escondida tras él.
+  function paddingEncuadre() {
+    const base = 40;
+    if (!menuAbierto) return base;
+    const esMovil = window.matchMedia('(max-width: 820px)').matches;
+    if (esMovil) return { top: base, left: base, right: base, bottom: Math.round(window.innerHeight * 0.45) + 20 };
+    return { top: base, left: base, bottom: base, right: 340 + 20 };
+  }
+
   // 5. Encuadre dirigido (desde "Mostrar solo este" / "Mostrar todos").
   // encuadre = { bounds: [[minLng,minLat],[maxLng,maxLat]], n } ; n fuerza el efecto.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !cargadoRef.current || !encuadre || !encuadre.bounds) return;
-    map.fitBounds(encuadre.bounds, { padding: 50, maxZoom: 17, duration: 800 });
+    map.fitBounds(encuadre.bounds, { padding: paddingEncuadre(), maxZoom: 17, duration: 800 });
   }, [encuadre, mapaListo]);
+
+  // 5b. Al abrir el menú de una manzana, acercar a ESA manzana con contexto
+  // (opción 2) y SOLO si no está ya bien visible (opción 3), evitando saltos.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !cargadoRef.current) return;
+    if (!manzanaSelId) return;
+    const m = (manzanas || []).find(x => x.id === manzanaSelId);
+    if (!m) return;
+    const b = boundsManzanas([m]);
+    if (!b) return;
+
+    // (3) ¿La manzana ya se ve bien dentro del área útil (descontando el menú)?
+    if (manzanaBienVisible(map, b)) return;
+
+    // (2) Reencuadrar con contexto: maxZoom moderado para ver algo del entorno.
+    map.fitBounds(b, { padding: paddingEncuadre(), maxZoom: 17.5, duration: 500 });
+  }, [manzanaSelId, mapaListo]);
+
+  // Determina si el bounding box de una manzana cabe cómodamente en el área
+  // visible (restando la zona que ocupa el menú) y no es demasiado pequeña.
+  function manzanaBienVisible(map, bounds) {
+    const [[minLng, minLat], [maxLng, maxLat]] = bounds;
+    const p1 = map.project([minLng, maxLat]); // esquina sup-izq en píxeles
+    const p2 = map.project([maxLng, minLat]); // esquina inf-der en píxeles
+    const w = Math.abs(p2.x - p1.x);
+    const h = Math.abs(p2.y - p1.y);
+    const cx = (p1.x + p2.x) / 2;
+    const cy = (p1.y + p2.y) / 2;
+
+    const cont = map.getContainer();
+    const W = cont.clientWidth;
+    const H = cont.clientHeight;
+    const esMovil = window.matchMedia('(max-width: 820px)').matches;
+
+    // Área útil (sin la zona del menú): abajo en móvil, derecha en escritorio.
+    const areaX0 = 10, areaY0 = 10;
+    const areaX1 = esMovil ? W - 10 : W - 360;
+    const areaY1 = esMovil ? H - Math.round(H * 0.45) - 10 : H - 10;
+
+    // Debe caber dentro del área útil...
+    const centroDentro = cx > areaX0 && cx < areaX1 && cy > areaY0 && cy < areaY1;
+    const cabe = w < (areaX1 - areaX0) * 0.95 && h < (areaY1 - areaY0) * 0.95;
+    // ...y no ser diminuta (si es muy chica, conviene acercar).
+    const noEsDiminuta = w > 60 && h > 60;
+
+    return centroDentro && cabe && noEsDiminuta;
+  }
 
   // 6. Inclinación 3D.
   useEffect(() => {
@@ -222,7 +337,7 @@ export default function Mapa({ territorios, manzanas, baseMapType, tilt3D, onSel
         source: 'territorios-src',
         filter: ['in', ['get', 'id'], ['literal', []]],
         paint: {
-          'line-color': '#dda15e',
+          'line-color': '#7c3aed', // morado (color de la app) para el territorio seleccionado
           'line-width': ['interpolate', ['linear'], ['zoom'], 12, 4, 20, 7],
           'line-opacity': 1
         }
@@ -246,6 +361,8 @@ export default function Mapa({ territorios, manzanas, baseMapType, tilt3D, onSel
           'text-color': esSat ? '#ffffff' : '#251f2e',
           'text-halo-color': esSat ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.95)',
           'text-halo-width': 2.2
+          // El número se oculta por completo al seleccionar el territorio (effect 4d),
+          // que es más claro que atenuarlo por zoom.
         }
       });
     }
@@ -289,6 +406,76 @@ export default function Mapa({ territorios, manzanas, baseMapType, tilt3D, onSel
         }
       }, primerSimbolo);
     }
+    // Borde de resaltado de la manzana seleccionada (se filtra por su id).
+    if (!map.getLayer('manzanas-sel')) {
+      map.addLayer({
+        id: 'manzanas-sel',
+        type: 'line',
+        source: 'manzanas-src',
+        filter: ['==', ['get', 'id'], '__ninguna__'],
+        paint: {
+          'line-color': '#dda15e',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 3, 20, 6],
+          'line-opacity': 1
+        }
+      }, primerSimbolo);
+    }
+
+    // --- Caras de la manzana abierta (aristas + números) ---
+    const carasData = carasDeManzanaAGeoJSON(manzanaSel, caraSelId);
+    const carasNumData = numerosDeCaraAGeoJSON(manzanaSel, caraSelId);
+    if (!map.getSource('caras-src')) {
+      map.addSource('caras-src', { type: 'geojson', data: carasData });
+    } else {
+      map.getSource('caras-src').setData(carasData);
+    }
+    if (!map.getSource('caras-num-src')) {
+      map.addSource('caras-num-src', { type: 'geojson', data: carasNumData });
+    } else {
+      map.getSource('caras-num-src').setData(carasNumData);
+    }
+
+    // Línea de cada arista; la seleccionada se resalta en dorado y más gruesa.
+    if (!map.getLayer('caras-line')) {
+      map.addLayer({
+        id: 'caras-line',
+        type: 'line',
+        source: 'caras-src',
+        layout: { 'line-cap': 'round' },
+        paint: {
+          'line-color': [
+            'case',
+            ['==', ['get', 'sel'], 1], '#dda15e',           // cara seleccionada: dorado
+            ['==', ['get', 'hecha'], 1], '#16a34a',          // hecha: verde
+            ['==', ['get', 'es_negocio'], 1], '#2563eb',     // negocio (sin hacer): azul
+            '#9ca3af'                                         // sin hacer: gris
+          ],
+          'line-width': ['case', ['==', ['get', 'sel'], 1], 7, ['==', ['get', 'hecha'], 1], 5, 3],
+          'line-opacity': 0.95
+        }
+      });
+    }
+    // Número de cada cara en el punto medio de su arista.
+    if (!map.getLayer('caras-num')) {
+      map.addLayer({
+        id: 'caras-num',
+        type: 'symbol',
+        source: 'caras-num-src',
+        layout: {
+          'text-field': ['get', 'numero'],
+          'text-font': fonts.bold,
+          'text-size': ['case', ['==', ['get', 'sel'], 1], 20, 14],
+          'text-allow-overlap': true,
+          'text-ignore-placement': true
+        },
+        paint: {
+          'text-color': ['case', ['==', ['get', 'sel'], 1], '#9a6a1f', '#ffffff'],
+          'text-halo-color': ['case', ['==', ['get', 'sel'], 1], 'rgba(255,255,255,0.95)', 'rgba(0,0,0,0.75)'],
+          'text-halo-width': 2
+        }
+      });
+    }
+
     // Número de manzana (visible solo a zoom cercano, para no saturar).
     if (!map.getLayer('manzanas-num')) {
       map.addLayer({

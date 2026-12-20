@@ -12,7 +12,7 @@
 | RF-02 | El usuario puede seleccionar un territorio. | Propuesto |
 | RF-03 | Acción "Mostrar solo este": centra el mapa en el territorio, ajusta el zoom y carga solo sus manzanas. | Propuesto |
 | RF-04 | Acción "Mostrar todos": muestra los 37 territorios y carga todas las manzanas. | Propuesto |
-| RF-05 | El usuario puede seleccionar varios territorios (añadir, quitar, todos, limpiar selección). | Propuesto |
+| RF-05 | ~~Selección múltiple de territorios (botón "Añadir")~~ → **Retirado** (2026-11-21). En la práctica se trabaja un territorio a la vez mientras se marcan sus manzanas, y "Mostrar todos" ya cubre ver todos. Se conservan: seleccionar uno ("Mostrar solo este"), "Mostrar todos" y "Vista general". | Retirado |
 
 ## Manzanas y caras
 

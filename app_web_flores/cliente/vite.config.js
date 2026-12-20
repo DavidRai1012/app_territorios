@@ -9,6 +9,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    host: true, // escuchar en todas las interfaces de red (acceso desde el móvil)
     proxy: {
       '/api': 'http://localhost:3000',
       '/socket.io': {

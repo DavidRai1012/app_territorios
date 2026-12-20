@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { io } from 'socket.io-client';
 import Mapa from './componentes/Mapa';
+import MenuManzana from './componentes/MenuManzana';
 import { STORAGE_KEYS } from './config/mapa';
 import { boundsManzanas, boundsTerritorios } from './mapa/geo';
 import './App.css';
@@ -11,12 +13,15 @@ export default function App() {
 
   // Manzanas cargadas en el mapa (de los territorios seleccionados). Vacío al inicio.
   const [manzanas, setManzanas] = useState([]);
-  // Conjunto de IDs de territorios seleccionados (C.3: selección múltiple).
+  // Conjunto de IDs de territorios cuyos límites/manzanas están resaltados.
+  // Normalmente 0 o 1 territorio; con "Mostrar todos" contiene todos.
   const [seleccion, setSeleccion] = useState(() => new Set());
-  // Modo "añadir": cuando está activo, cada clic suma/quita de la selección.
-  const [modoAnadir, setModoAnadir] = useState(false);
   // Si estamos mostrando todas las manzanas ("Mostrar todos").
   const [mostrandoTodos, setMostrandoTodos] = useState(false);
+  // Manzana seleccionada para abrir su menú (D.1). Guardamos su id.
+  const [manzanaSelId, setManzanaSelId] = useState(null);
+  // Cara resaltada dentro de la manzana abierta (D.2). Guardamos su id.
+  const [caraSelId, setCaraSelId] = useState(null);
   // Orden de encuadre para el mapa: { bounds, n }. n se incrementa para re-disparar.
   const [encuadre, setEncuadre] = useState(null);
   const encuadreN = useRef(0);
@@ -57,6 +62,24 @@ export default function App() {
     return () => { activo = false; };
   }, []);
 
+  // Socket.IO: recibir cambios de otros dispositivos y repintarlos en vivo.
+  useEffect(() => {
+    const socket = io({ path: '/socket.io' });
+    socket.on('progreso:actualizado', (data) => {
+      if (data.manzana) {
+        setManzanas(prev => prev.map(m => m.id === data.manzana.id
+          ? { ...m, estado: data.manzana.estado, caras: data.manzana.caras }
+          : m));
+      }
+      if (data.territorio) {
+        setTerritorios(prev => prev.map(t => t.id === data.territorio.id
+          ? { ...t, estado: data.territorio.estado }
+          : t));
+      }
+    });
+    return () => socket.close();
+  }, []);
+
   // Carga las manzanas de un conjunto de IDs de territorio y encuadra en ellas.
   // Una petición por territorio en paralelo (a esta escala es suficiente).
   function cargarManzanasDe(ids) {
@@ -76,16 +99,12 @@ export default function App() {
       .catch(err => setError('No se pudieron cargar las manzanas: ' + err.message));
   }
 
-  // Clic en un territorio. Si "modo añadir" está activo, suma/quita de la
-  // selección; si no, selecciona solo ese ("Mostrar solo este").
+  // Clic en un territorio: "Mostrar solo este" (reemplaza la selección).
   function clicTerritorio(id) {
     setMostrandoTodos(false);
-    setSeleccion(prev => {
-      const next = new Set(modoAnadir ? prev : []);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      cargarManzanasDe(next);
-      return next;
-    });
+    const next = new Set([id]);
+    setSeleccion(next);
+    cargarManzanasDe(next);
   }
 
   // "Mostrar todos": cargar las manzanas de TODOS los territorios (RF-04).
@@ -123,6 +142,52 @@ export default function App() {
 
   const completos = territorios.filter(t => t.estado === 'completo').length;
 
+  // Manzana seleccionada (objeto completo, de las ya cargadas) y su territorio.
+  const manzanaSel = manzanas.find(m => m.id === manzanaSelId) || null;
+  const territorioDeManzana = manzanaSel
+    ? (territorios.find(t => t.id === manzanaSel.territorio_id) || {}).numero
+    : null;
+
+  // Aplica al estado local la respuesta del servidor (manzana + territorio
+  // actualizados), para repintar colores de caras, manzana y territorio.
+  function aplicarActualizacion(data) {
+    if (data.manzana) {
+      setManzanas(prev => prev.map(m => m.id === data.manzana.id
+        ? { ...m, estado: data.manzana.estado, caras: data.manzana.caras }
+        : m));
+    }
+    if (data.territorio) {
+      setTerritorios(prev => prev.map(t => t.id === data.territorio.id
+        ? { ...t, estado: data.territorio.estado }
+        : t));
+    }
+  }
+
+  // Marcar/desmarcar una cara (toggle estado_normal).
+  function toggleCara(caraId) {
+    if (!manzanaSel) return;
+    const cara = (manzanaSel.caras || []).find(c => c.id === caraId);
+    if (!cara) return;
+    const nuevo = cara.estado_normal === 'hecha' ? 'sin_hacer' : 'hecha';
+    fetch(`/api/caras/${encodeURIComponent(caraId)}/estado`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ estado: nuevo })
+    })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(aplicarActualizacion)
+      .catch(err => { setError('No se pudo marcar la cara: ' + err.message); setTimeout(() => setError(null), 2500); });
+  }
+
+  // Completar manzana: marcar todas sus caras normales como hechas.
+  function completarManzana() {
+    if (!manzanaSel) return;
+    fetch(`/api/manzanas/${encodeURIComponent(manzanaSel.id)}/completar`, { method: 'POST' })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(aplicarActualizacion)
+      .catch(err => { setError('No se pudo completar la manzana: ' + err.message); setTimeout(() => setError(null), 2500); });
+  }
+
   return (
     <div className="app-root">
       <header className="barra-superior">
@@ -135,19 +200,10 @@ export default function App() {
                 ? `Todos · ${manzanas.length} manzanas`
                 : seleccion.size === 1
                   ? `Territorio ${(territorios.find(t => seleccion.has(t.id)) || {}).numero || ''} · ${manzanas.length} manzanas`
-                  : seleccion.size > 1
-                    ? `${seleccion.size} territorios · ${manzanas.length} manzanas`
-                    : `${territorios.length} territorios · ${completos} completos`}
+                  : `${territorios.length} territorios · ${completos} completos`}
           </span>
         </div>
         <div className="acciones">
-          <button
-            className={'pill' + (modoAnadir ? ' activo' : '')}
-            onClick={() => setModoAnadir(v => !v)}
-            title="Modo añadir: al activarlo, cada clic suma o quita territorios de la selección"
-          >
-            {modoAnadir ? 'Añadiendo…' : '＋ Añadir'}
-          </button>
           {(seleccion.size > 0 || mostrandoTodos) ? (
             <button
               className="pill"
@@ -182,9 +238,26 @@ export default function App() {
           baseMapType={baseMapType}
           tilt3D={tilt3D}
           onSelectTerritorio={clicTerritorio}
+          onSelectManzana={(id) => { setManzanaSelId(id); setCaraSelId(null); }}
+          manzanaSelId={manzanaSelId}
+          manzanaSel={manzanaSel}
+          caraSelId={caraSelId}
+          onSelectCara={(id) => setCaraSelId(id)}
+          menuAbierto={!!manzanaSel}
           seleccion={seleccion}
           encuadre={encuadre}
         />
+        {manzanaSel && (
+          <MenuManzana
+            manzana={manzanaSel}
+            territorioNumero={territorioDeManzana}
+            caraSelId={caraSelId}
+            onCerrar={() => { setManzanaSelId(null); setCaraSelId(null); verSoloTerritorios(); }}
+            onSelectCara={(id) => setCaraSelId(id)}
+            onToggleCara={toggleCara}
+            onCompletar={completarManzana}
+          />
+        )}
       </main>
     </div>
   );

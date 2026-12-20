@@ -10,7 +10,9 @@
 // =====================================================================
 
 const path = require('path');
+const http = require('http');
 const express = require('express');
+const { Server } = require('socket.io');
 const { abrirDB, crearEsquema } = require('./db.cjs');
 
 const app = express();
@@ -128,6 +130,7 @@ app.get('/api/territorios/:id/manzanas', (req, res) => {
   try {
     const manzanas = qManzanasDeTerritorio.all(req.params.id).map(m => ({
       id: m.id,
+      territorio_id: req.params.id,
       numero: m.numero,
       puntos: JSON.parse(m.puntos_json),
       estado: estadoManzana(m.id),
@@ -148,6 +151,88 @@ app.get('/api/territorios/:id/manzanas', (req, res) => {
 });
 
 // ---------------------------------------------------------------------
+// Escritura de progreso (D.3). SIN autenticación todavía: la protección
+// (contraseña general + PIN, ADR-006) llega en la Fase F. Aquí solo se
+// registra la fecha del cambio; el PIN del autor se añadirá con el acceso.
+// ---------------------------------------------------------------------
+
+const updCaraNormal = db.prepare(
+  `UPDATE caras SET estado_normal = ?, actualizado_en = ? WHERE id = ?`
+);
+const getCara = db.prepare('SELECT id, manzana_id, estado_normal FROM caras WHERE id = ?');
+const getManzanaDeCaraId = db.prepare('SELECT manzana_id FROM caras WHERE id = ?');
+const getTerritorioDeManzana = db.prepare('SELECT territorio_id FROM manzanas WHERE id = ?');
+
+// Devuelve el detalle de una manzana (con caras y estado) para responder al cliente.
+function detalleManzana(manzanaId) {
+  const m = db.prepare('SELECT id, territorio_id, numero FROM manzanas WHERE id = ?').get(manzanaId);
+  if (!m) return null;
+  return {
+    id: m.id,
+    territorio_id: m.territorio_id,
+    numero: m.numero,
+    estado: estadoManzana(m.id),
+    caras: qCarasDeManzana.all(m.id).map(c => ({
+      id: c.id,
+      indice: c.indice,
+      numero: c.indice + 1,
+      estado_normal: c.estado_normal,
+      es_negocio: c.es_negocio === 1,
+      estado_negocio: c.estado_negocio
+    }))
+  };
+}
+
+// Marcar/actualizar el estado normal de una cara. Body: { estado: 'hecha'|'sin_hacer' }.
+app.post('/api/caras/:id/estado', (req, res) => {
+  try {
+    const cara = getCara.get(req.params.id);
+    if (!cara) return res.status(404).json({ error: 'Cara no encontrada' });
+
+    const estado = req.body && req.body.estado === 'hecha' ? 'hecha' : 'sin_hacer';
+    updCaraNormal.run(estado, new Date().toISOString(), cara.id);
+
+    const manzanaId = cara.manzana_id;
+    const territorioId = (getTerritorioDeManzana.get(manzanaId) || {}).territorio_id;
+    const payload = {
+      cara: { id: cara.id, estado_normal: estado },
+      manzana: detalleManzana(manzanaId),
+      territorio: { id: territorioId, estado: estadoTerritorio(territorioId) }
+    };
+    res.json(payload);
+    app.get('difundir')(payload); // sincronizar a los demás dispositivos
+  } catch (err) {
+    console.error('Error en POST /api/caras/:id/estado:', err);
+    res.status(500).json({ error: 'No se pudo actualizar la cara' });
+  }
+});
+
+// Completar manzana: marca TODAS sus caras normales como 'hecha' (una transacción).
+app.post('/api/manzanas/:id/completar', (req, res) => {
+  try {
+    const m = db.prepare('SELECT id, territorio_id FROM manzanas WHERE id = ?').get(req.params.id);
+    if (!m) return res.status(404).json({ error: 'Manzana no encontrada' });
+
+    const ahora = new Date().toISOString();
+    const completar = db.transaction(() => {
+      const caras = db.prepare('SELECT id FROM caras WHERE manzana_id = ?').all(m.id);
+      for (const c of caras) updCaraNormal.run('hecha', ahora, c.id);
+    });
+    completar();
+
+    const payload = {
+      manzana: detalleManzana(m.id),
+      territorio: { id: m.territorio_id, estado: estadoTerritorio(m.territorio_id) }
+    };
+    res.json(payload);
+    app.get('difundir')(payload); // sincronizar a los demás dispositivos
+  } catch (err) {
+    console.error('Error en POST /api/manzanas/:id/completar:', err);
+    res.status(500).json({ error: 'No se pudo completar la manzana' });
+  }
+});
+
+// ---------------------------------------------------------------------
 // Frontend compilado (en producción). En desarrollo el cliente corre
 // aparte con Vite (puerto 5173) y usa el proxy.
 // ---------------------------------------------------------------------
@@ -155,8 +240,26 @@ const DIST = path.join(__dirname, '..', 'cliente', 'dist');
 app.use(express.static(DIST));
 
 const PUERTO = process.env.PORT || 3000;
-const server = app.listen(PUERTO, () => {
+const server = http.createServer(app);
+
+// Socket.IO: sincronización en tiempo real entre dispositivos.
+// (Versión mínima para la demo: difunde los cambios de progreso. La
+// autenticación y la cola offline llegan en la Fase F.)
+const io = new Server(server, { cors: { origin: '*' } });
+io.on('connection', (socket) => {
+  console.log('Dispositivo conectado:', socket.id);
+  socket.on('disconnect', () => console.log('Dispositivo desconectado:', socket.id));
+});
+
+// Función para difundir una actualización a TODOS los dispositivos.
+function difundir(data) {
+  io.emit('progreso:actualizado', data);
+}
+// Exponer para que los endpoints la usen.
+app.set('difundir', difundir);
+
+server.listen(PUERTO, '0.0.0.0', () => {
   console.log(`Servidor App Web Flores escuchando en el puerto ${PUERTO}`);
 });
 
-module.exports = { app, server };
+module.exports = { app, server, io };

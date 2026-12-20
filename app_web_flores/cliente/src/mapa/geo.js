@@ -63,7 +63,7 @@ export function etiquetasTerritoriosAGeoJSON(territorios) {
       return {
         type: 'Feature',
         id: 'lbl-' + t.id,
-        properties: { numero: String(t.numero) },
+        properties: { id: t.id, numero: String(t.numero) },
         geometry: { type: 'Point', coordinates: centro }
       };
     });
@@ -99,6 +99,59 @@ export function etiquetasManzanasAGeoJSON(manzanas) {
       properties: { numero: String(m.numero) },
       geometry: { type: 'Point', coordinates: centroBBox(anilloAGeoJSON(m.puntos)) }
     }));
+  return { type: 'FeatureCollection', features };
+}
+
+// Aristas (caras) de una manzana como líneas, con número e índice.
+// La cara i va del vértice i al i+1 (la última cierra el anillo).
+// Devuelve features LineString en [lng,lat]. caraSelId resalta una.
+export function carasDeManzanaAGeoJSON(manzana, caraSelId) {
+  if (!manzana || !Array.isArray(manzana.puntos) || manzana.puntos.length < 3) {
+    return { type: 'FeatureCollection', features: [] };
+  }
+  const anillo = anilloAGeoJSON(manzana.puntos); // [lng,lat], cerrado
+  const caras = manzana.caras || [];
+  const features = [];
+  for (let i = 0; i < caras.length; i++) {
+    const c = caras[i];
+    const a = anillo[i];
+    const b = anillo[i + 1] || anillo[0];
+    if (!a || !b) continue;
+    features.push({
+      type: 'Feature',
+      properties: {
+        id: c.id,
+        numero: String(c.numero),
+        es_negocio: c.es_negocio ? 1 : 0,
+        hecha: c.estado_normal === 'hecha' ? 1 : 0,
+        sel: c.id === caraSelId ? 1 : 0
+      },
+      geometry: { type: 'LineString', coordinates: [a, b] }
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+// Números de cara en el punto medio de cada arista (para etiquetas).
+export function numerosDeCaraAGeoJSON(manzana, caraSelId) {
+  if (!manzana || !Array.isArray(manzana.puntos) || manzana.puntos.length < 3) {
+    return { type: 'FeatureCollection', features: [] };
+  }
+  const anillo = anilloAGeoJSON(manzana.puntos);
+  const caras = manzana.caras || [];
+  const features = [];
+  for (let i = 0; i < caras.length; i++) {
+    const c = caras[i];
+    const a = anillo[i];
+    const b = anillo[i + 1] || anillo[0];
+    if (!a || !b) continue;
+    const medio = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    features.push({
+      type: 'Feature',
+      properties: { id: c.id, numero: String(c.numero), sel: c.id === caraSelId ? 1 : 0 },
+      geometry: { type: 'Point', coordinates: medio }
+    });
+  }
   return { type: 'FeatureCollection', features };
 }
 

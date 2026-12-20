@@ -29,8 +29,8 @@
 |---|---|---|---|
 | B1 | Fase A — Esqueleto + datos + migración | ✅ | 37 territorios / 124 manzanas / 620 caras importados y verificados. Estados en blanco (datos de prueba). Traslado de estados antiguos escrito pero desactivado. |
 | B2 | Fase B — Mapa base (calles/satélite/3D) + 37 territorios | ✅ | Mapa y API listos. **Editor marcado INCOMPLETO/aparcado** (ver `docs/fases/ESTADO-EDITOR.md`); no entra en la versión inicial. Actualización de territorios vía scripts de importación. |
-| B3 | Fase C — Selección (solo este / todos / múltiple) + carga on-demand | ✅ | **C.1** carga al seleccionar · **C.2** mostrar solo este/todos/vista general · **C.3** selección múltiple con botón "Añadir" (toggle), territorios seleccionados resaltados, carga combinada de manzanas. Falta probar C.3 en navegador. **→ Sigue hito H1 (ajustar territorios/manzanas con editor).** |
-| B4 | Fase D — Caras y menú (completar manzana, lista↔mapa, estados) | ⬜ | |
+| B3 | Fase C — Selección (solo este / todos) + carga on-demand | ✅ | **C.1** carga al seleccionar · **C.2** mostrar solo este/todos/vista general. **C.3 selección múltiple RETIRADA** (botón "Añadir" quitado, RF-05): se trabaja 1 territorio a la vez; "Mostrar todos" cubre el resto. |
+| B4 | Fase D — Caras y menú (completar manzana, lista↔mapa, estados) | ✅ | **D.1** menú · **D.2** números+resaltado · **D.3** escritura real: marcar cara (toggle) y "Completar manzana" (POST a BD, registra fecha RF-54), recálculo de estados manzana/territorio (gris/amarillo/verde ADR-002) verificado. Sin auth (Fase F). Falta probar en navegador. |
 | B5 | Fase E — Negocios (caras de negocio, maletines, vista aislada) | ⬜ | |
 | B6 | Fase F — Socket.IO (tiempo real, persistencia, reconexión, clave) | ⬜ | |
 | B7 | Fase G — Despliegue Oracle Cloud | ⬜ | |
@@ -67,7 +67,25 @@ estado.
 
 | # | Tarea nueva | Estado | Notas |
 |---|---|---|---|
-| D1 | Demo vía TÚNEL desde la máquina local (al final de la sesión) | ⬜ | Decidido: túnel (expone localhost con Node/Socket.IO/SQLite reales). Se arma al final, no ahora. |
+| D1 | Demo vía TÚNEL desde la máquina local | 🔄 | **PLAN DE EMERGENCIA (pocos créditos)**: servidor (3000) sirve app compilada + API + Socket.IO. Túnel con `npx localtunnel --port 3000`. Socket.IO ya difunde cambios en vivo entre dispositivos. |
+
+## PLAN DE EMERGENCIA (2026-11-21) — por límite de créditos
+
+Objetivo: entregar algo funcional mañana. Se hace SOLO:
+- ✅ Aristas cambian de color por estado (gris/verde, negocio azul, sel dorado).
+- ✅ Socket.IO mínimo: al marcar/completar, se difunde a todos los dispositivos.
+- 🔄 Túnel para exponer la demo (`npx localtunnel --port 3000`).
+- ✅ Commit de todo.
+
+**NO alcanzan (quedan pendientes, documentadas):**
+- Fase E (negocios: estado independiente, maletines).
+- Fase F completa (acceso contraseña+PIN, cola offline, reconexión robusta).
+- Giroscopio / ubicación (mejor esfuerzo).
+- Empaquetado Android, despliegue Oracle.
+- Ajuste de geometría (hito H1).
+
+El Socket.IO actual es mínimo (difunde el progreso, sin auth ni cola offline). La
+versión completa es la Fase F.
 | D2 | Implementar acceso v1: contraseña general + PIN (config en servidor), autoría por PIN+fecha | ⬜ | ADR-006. Fase F (tiempo real/acceso) o antes si se necesita para la demo. |
 
 ## C. Tareas operativas pendientes

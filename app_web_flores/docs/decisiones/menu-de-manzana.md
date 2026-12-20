@@ -35,6 +35,26 @@ ve el mapa de números solo de la manzana en la que trabaja, sin saturar el mapa
 | 3 | Ubicación del menú | **Panel inferior** (bottom sheet) en móvil; panel lateral en escritorio |
 | 4 | Numeración de caras | **Orden del polígono**: número visible = índice + 1 |
 
+## Encuadre al abrir una manzana (decisión de Fase D, 2026-11-21)
+
+Al abrir el menú de una manzana, el mapa se acerca a **esa manzana** (no al
+territorio completo), con dos matices acordados con el usuario:
+
+- **Con contexto (opción 2):** no se acerca al máximo; se deja margen para ver
+  las manzanas vecinas alrededor. Da enfoque a la manzana sin perder la referencia
+  de dónde está dentro del territorio.
+- **Solo si hace falta (opción 3):** si la manzana ya se ve razonablemente en la
+  pantalla actual (cabe entera con margen y no es diminuta), **no** se reencuadra,
+  para evitar saltos de zoom molestos al cambiar de una manzana a otra.
+
+Pros del enfoque: se ven bien las caras/aristas (clave para marcarlas) sin perder
+contexto ni marear con zooms bruscos.
+Contra asumida: en manzanas muy juntas el margen de contexto puede incluir parte
+de vecinas; es aceptable.
+
+El encuadre siempre compensa el panel del menú (RF-43): deja la manzana en la zona
+visible, no detrás del bottom sheet / panel lateral.
+
 ## Encuadre con panel inferior (decisión 3, detalle)
 
 Al seleccionar una manzana:

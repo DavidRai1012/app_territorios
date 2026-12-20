@@ -8,11 +8,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: 10px;
+  padding: 8px 12px;
+  /* Respetar la zona segura del móvil (notch / barra de estado). */
+  padding-top: max(8px, env(safe-area-inset-top));
   background: var(--tarjeta);
   border-bottom: 1px solid var(--linea);
   z-index: 10;
+  flex-wrap: wrap; /* en pantallas estrechas, los botones bajan en vez de cortarse */
 }
 
 .marca h1 {
@@ -30,18 +33,22 @@
 
 .acciones {
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .pill {
   font: inherit;
+  font-size: 13px;
   cursor: pointer;
   background: var(--tarjeta);
   color: var(--tinta);
   border: 1px solid var(--linea);
   border-radius: 999px;
-  padding: 7px 14px;
+  padding: 6px 12px;
   min-height: 36px;
+  white-space: nowrap;
 }
 
 .pill:hover { border-color: var(--primary); }
